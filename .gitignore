@@ -1,0 +1,14 @@
+.DS_Store
+**/.DS_Store
+**/target/
+frontend/node_modules/
+frontend/dist/
+deploy/.env
+deploy/secrets/
+deploy/backups/
+*.log
+.playwright-cli/
+**/__pycache__/
+output/
+backend/ops/data/
+frontend/*.tsbuildinfo

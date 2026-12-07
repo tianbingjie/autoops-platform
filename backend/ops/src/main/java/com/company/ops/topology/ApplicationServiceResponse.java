@@ -1,0 +1,1 @@
+package com.company.ops.topology;import java.util.List;import java.util.Set;public record ApplicationServiceResponse(Long id,String name,String serviceType,String status,String healthCheckUrl,String description,List<TopologyAssetResponse> assets,Set<Long> dependencyIds,long version){}

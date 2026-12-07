@@ -1,0 +1,1 @@
+package com.company.ops.access;import jakarta.validation.constraints.*;import java.time.Instant;public record CreateAccessRequest(@NotNull Long assetId,@NotNull Instant startsAt,@NotNull Instant endsAt,@NotBlank @Size(min=5,max=500)String reason,@Size(max=100)String ticketNo){}

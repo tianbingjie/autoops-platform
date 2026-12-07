@@ -1,0 +1,1 @@
+package com.company.ops.topology;import jakarta.validation.constraints.*;import java.util.Set;public record UpdateServiceLinksRequest(@NotNull @Size(max=500)Set<@NotNull Long> assetIds,@NotNull @Size(max=100)Set<@NotNull Long> dependencyIds,long version){}

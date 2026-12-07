@@ -1,0 +1,14 @@
+---
+- name: Unlock Linux account
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Validate username
+      ansible.builtin.assert:
+        that:
+          - username is defined
+          - username is match('^[a-z_][a-z0-9_-]{0,31}$')
+    - name: Reset faillock record
+      ansible.builtin.command: "faillock --user {{ username }} --reset"
+      changed_when: true

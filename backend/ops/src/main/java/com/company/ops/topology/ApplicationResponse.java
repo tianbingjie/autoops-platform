@@ -1,0 +1,1 @@
+package com.company.ops.topology;import java.time.Instant;import java.util.List;public record ApplicationResponse(Long id,String code,String name,String owner,String businessUnit,String status,String description,long version,Instant createdAt,List<ApplicationServiceResponse> services){}

@@ -1,0 +1,15 @@
+---
+- name: AutoOps controlled quick command
+  hosts: managed
+  gather_facts: false
+  become: false
+  tasks:
+    - name: Execute server-validated diagnostic command
+      ansible.builtin.shell: "{{ command }}"
+      args:
+        chdir: "{{ working_directory }}"
+      environment:
+        LC_ALL: C
+      async: "{{ timeout_seconds | int }}"
+      poll: 1
+      changed_when: false

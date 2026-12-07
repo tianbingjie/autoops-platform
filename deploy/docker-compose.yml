@@ -1,0 +1,89 @@
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: autoops
+      MYSQL_USER: ${DB_USERNAME:-autoops}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is required}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci"]
+    ports: ["127.0.0.1:${MYSQL_PORT:-3306}:3306"]
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./db/init/00_apply_migrations.sh:/docker-entrypoint-initdb.d/00_apply_migrations.sh:ro
+      - ./db/mysql:/opt/autoops-migrations:ro
+    healthcheck: {test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD"], interval: 10s, timeout: 5s, retries: 10}
+    networks: [control]
+
+  backend:
+    build: ../backend/ops
+    restart: unless-stopped
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/autoops?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+      DB_USERNAME: ${DB_USERNAME:-autoops}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      CREDENTIAL_MASTER_KEY: ${CREDENTIAL_MASTER_KEY:?CREDENTIAL_MASTER_KEY is required}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:?ADMIN_USERNAME is required}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?ADMIN_EMAIL is required}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}
+      AUTH_REGISTRATION_ENABLED: "false"
+      ASSET_MONITOR_ENABLED: ${ASSET_MONITOR_ENABLED:-true}
+      ASSET_MONITOR_SCAN_DELAY_MILLIS: ${ASSET_MONITOR_SCAN_DELAY_MILLIS:-60000}
+      SSH_CONSOLE_COMMAND_TIMEOUT_MILLIS: ${SSH_CONSOLE_COMMAND_TIMEOUT_MILLIS:-15000}
+      WEB_SSH_TICKET_TTL_SECONDS: ${WEB_SSH_TICKET_TTL_SECONDS:-30}
+      WEB_SSH_IDLE_TIMEOUT_SECONDS: ${WEB_SSH_IDLE_TIMEOUT_SECONDS:-1800}
+      WEB_SSH_MAX_SESSION_SECONDS: ${WEB_SSH_MAX_SESSION_SECONDS:-14400}
+      WEB_SSH_MAX_SESSIONS_PER_USER: ${WEB_SSH_MAX_SESSIONS_PER_USER:-3}
+      WEB_SSH_MAX_GLOBAL_SESSIONS: ${WEB_SSH_MAX_GLOBAL_SESSIONS:-50}
+      WEB_SSH_RECORDING_DIRECTORY: ${WEB_SSH_RECORDING_DIRECTORY:-/var/lib/autoops/recordings}
+      WEB_SSH_RECORDING_MAX_BYTES: ${WEB_SSH_RECORDING_MAX_BYTES:-52428800}
+      WEB_SSH_RECORDING_RETENTION_DAYS: ${WEB_SSH_RECORDING_RETENTION_DAYS:-180}
+      WEB_SSH_HIGH_RISK_COMMAND_MODE: ${WEB_SSH_HIGH_RISK_COMMAND_MODE:-BLOCK}
+      WEB_SSH_ALLOWED_ORIGIN_PATTERNS: ${WEB_SSH_ALLOWED_ORIGIN_PATTERNS:-http://localhost:8080}
+      SFTP_ENABLED: ${SFTP_ENABLED:-true}
+      SFTP_UPLOAD_ENABLED: ${SFTP_UPLOAD_ENABLED:-true}
+      SFTP_MAX_UPLOAD_BYTES: ${SFTP_MAX_UPLOAD_BYTES:-52428800}
+      SFTP_MAX_DOWNLOAD_BYTES: ${SFTP_MAX_DOWNLOAD_BYTES:-104857600}
+      SFTP_UPLOAD_ALLOWED_ROOTS: ${SFTP_UPLOAD_ALLOWED_ROOTS:-/tmp,/home}
+      SFTP_DOWNLOAD_ALLOWED_ROOTS: ${SFTP_DOWNLOAD_ALLOWED_ROOTS:-/tmp,/home,/var/log}
+      SFTP_MAX_CONCURRENT_TRANSFERS: ${SFTP_MAX_CONCURRENT_TRANSFERS:-10}
+      SFTP_TIMEOUT_MILLIS: ${SFTP_TIMEOUT_MILLIS:-120000}
+      SFTP_ASYNC_REQUEST_TIMEOUT_MILLIS: ${SFTP_ASYNC_REQUEST_TIMEOUT_MILLIS:-130000}
+      JOB_SCHEDULE_SCAN_DELAY_MILLIS: ${JOB_SCHEDULE_SCAN_DELAY_MILLIS:-30000}
+      NOTIFICATION_WEBHOOK_URL: ${NOTIFICATION_WEBHOOK_URL:-}
+    volumes:
+      - session-recordings:/var/lib/autoops/recordings
+    depends_on: {mysql: {condition: service_healthy}}
+    healthcheck: {test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/system/health | grep -q UP"], interval: 15s, timeout: 5s, retries: 10}
+    networks: [control]
+
+  frontend:
+    build: ../frontend
+    restart: unless-stopped
+    ports: ["${AUTOOPS_PORT:-8080}:8080"]
+    depends_on: {backend: {condition: service_healthy}}
+    networks: [control]
+
+  runner:
+    profiles: ["runner"]
+    build: ../runner
+    restart: unless-stopped
+    environment:
+      AUTOOPS_URL: http://backend:8080
+      RUNNER_ID: ${RUNNER_ID:-}
+      RUNNER_TOKEN: ${RUNNER_TOKEN:-}
+      PLAYBOOK_ROOT: /opt/autoops/ansible/revisions
+      ANSIBLE_SSH_USER: ${ANSIBLE_SSH_USER:-autoops}
+      ANSIBLE_PRIVATE_KEY_FILE: /run/secrets/ansible_ssh_key
+      RUNNER_TASK_TIMEOUT_SECONDS: ${RUNNER_TASK_TIMEOUT_SECONDS:-3600}
+    volumes:
+      - ../ansible/revisions:/opt/autoops/ansible/revisions:ro
+      - ${ANSIBLE_PRIVATE_KEY_FILE:-./secrets/autoops_ed25519}:/run/secrets/ansible_ssh_key:ro
+      - ${SSH_KNOWN_HOSTS_FILE:-./secrets/known_hosts}:/home/runner/.ssh/known_hosts:ro
+    depends_on: {backend: {condition: service_healthy}}
+    networks: [control, managed]
+
+volumes: {mysql-data: {}, session-recordings: {}}
+networks: {control: {}, managed: {internal: false}}

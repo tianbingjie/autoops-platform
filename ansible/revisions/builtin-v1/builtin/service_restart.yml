@@ -1,0 +1,19 @@
+---
+- name: Restart systemd service
+  hosts: all
+  gather_facts: false
+  become: true
+  serial: "{{ rollout_batch | default('20%') }}"
+  tasks:
+    - name: Validate service parameter
+      ansible.builtin.assert:
+        that:
+          - service_name is defined
+          - service_name is match('^[A-Za-z0-9_.@-]{1,100}$')
+    - name: Restart service
+      ansible.builtin.systemd_service:
+        name: "{{ service_name }}"
+        state: restarted
+    - name: Verify service is active
+      ansible.builtin.command: "systemctl is-active {{ service_name }}"
+      changed_when: false

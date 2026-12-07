@@ -1,0 +1,1 @@
+package com.company.ops.topology;import org.springframework.data.jpa.repository.JpaRepository;public interface BusinessApplicationRepository extends JpaRepository<BusinessApplication,Long>{boolean existsByCode(String code);boolean existsByName(String name);}

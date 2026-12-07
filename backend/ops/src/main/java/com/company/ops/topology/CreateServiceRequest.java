@@ -1,0 +1,1 @@
+package com.company.ops.topology;import jakarta.validation.constraints.*;public record CreateServiceRequest(@NotBlank @Size(max=120)String name,@NotBlank @Size(max=50)String serviceType,@NotBlank @Pattern(regexp="ACTIVE|DEGRADED|OFFLINE|MAINTENANCE")String status,@Size(max=500)String healthCheckUrl,@Size(max=500)String description){}

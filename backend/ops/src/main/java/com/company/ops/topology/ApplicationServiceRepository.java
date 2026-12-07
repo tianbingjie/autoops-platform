@@ -1,0 +1,1 @@
+package com.company.ops.topology;import java.util.List;import org.springframework.data.jpa.repository.JpaRepository;public interface ApplicationServiceRepository extends JpaRepository<ApplicationService,Long>{List<ApplicationService> findByApplicationIdOrderByName(Long applicationId);boolean existsByApplicationIdAndName(Long applicationId,String name);}

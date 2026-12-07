@@ -1,0 +1,17 @@
+---
+- name: Check systemd service
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Validate service parameter
+      ansible.builtin.assert:
+        that:
+          - service_name is defined
+          - service_name is match('^[A-Za-z0-9_.@-]{1,100}$')
+    - name: Query service state
+      ansible.builtin.command: "systemctl is-active {{ service_name }}"
+      register: service_state
+      changed_when: false
+    - name: Show service state
+      ansible.builtin.debug:
+        msg: "{{ service_name }} is {{ service_state.stdout }}"
